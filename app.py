@@ -1,11 +1,29 @@
-
-from flask import Flask, request, render_template_string
+import sqlite3
+from flask import Flask, request
 
 app = Flask(__name__)
 
-users = {
-    "admin": "admin123"
-}
+def init_db():
+    conn = sqlite3.connect("app.db")
+    cur = conn.cursor()
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY,
+            username TEXT,
+            password TEXT,
+            role TEXT
+        )
+    """)
+    cur.execute("DELETE FROM users")
+    cur.executemany(
+        "INSERT INTO users (username, password, role) VALUES (?, ?, ?)",
+        [
+            ("alice", "alice123", "user"),
+            ("admin", "admin123", "admin"),
+        ],
+    )
+    conn.commit()
+    conn.close()
 
 @app.route("/")
 def home():
@@ -18,8 +36,23 @@ def login():
         username = request.form.get("username")
         password = request.form.get("password")
 
-        if users.get(username) == password:
-            return f"Welcome {username}"
+        conn = sqlite3.connect("app.db")
+        cur = conn.cursor()
+
+        # VULNERABLE: user input concatenated directly into the SQL query
+        query = (
+            "SELECT username, role FROM users WHERE username = '"
+            + username
+            + "' AND password = '"
+            + password
+            + "'"
+        )
+        row = cur.execute(query).fetchone()
+        conn.close()
+
+        if row:
+            user, role = row
+            return f"<h2>Welcome {user}</h2><p>Role: {role}</p>"
 
         return "Invalid credentials"
 
@@ -33,4 +66,9 @@ def login():
     """
 
 if __name__ == "__main__":
+    init_db()
     app.run(debug=True)
+
+
+
+#to run   -   python "/home/harsh/Desktop/Secure web app/app.py"

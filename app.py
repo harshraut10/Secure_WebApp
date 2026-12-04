@@ -1,7 +1,10 @@
 import sqlite3
+import os
 from flask import Flask, request
 
 app = Flask(__name__)
+
+SAFE_DIR = os.path.abspath("files")
 
 def init_db():
     conn = sqlite3.connect("app.db")
@@ -25,9 +28,19 @@ def init_db():
     conn.commit()
     conn.close()
 
+def init_files():
+    os.makedirs("files", exist_ok=True)
+    report_path = os.path.join("files", "report.txt")
+    if not os.path.exists(report_path):
+        with open(report_path, "w") as f:
+            f.write("This is a public report.\n")
+
 @app.route("/")
 def home():
-    return "<h1>Secure Web Application</h1><a href='/login'>Login</a>"
+    return (
+        "<h1>Secure Web Application</h1>"
+        "<a href='/login'>Login</a> | <a href='/download?file=report.txt'>Download report</a>"
+    )
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -65,10 +78,21 @@ def login():
         </form>
     """
 
+@app.route("/download")
+def download():
+    filename = request.args.get("file", "")
+
+    # VULNERABLE: user input used directly in a file path, no sanitization
+    # Allows path traversal, e.g. ?file=../app.py or ?file=../../../../etc/passwd
+    with open(f"files/{filename}", "r") as f:
+        content = f.read()
+
+    return f"<pre>{content}</pre>"
+
 if __name__ == "__main__":
     init_db()
+    init_files()
     app.run(debug=True)
-
 
 
 #to run   -   python "/home/harsh/Desktop/Secure web app/app.py"

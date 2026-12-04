@@ -23,7 +23,7 @@ jobs:
             --config p/python \
             --config p/flask \
             --config p/owasp-top-ten \
-            --sarif --output semgrep.sarif .
+            --sarif-output=semgrep.sarif \
 
       - name: Upload report
         if: always()
